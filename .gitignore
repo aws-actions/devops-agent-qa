@@ -1,0 +1,6 @@
+/build
+node_modules/
+*.js.map
+
+# CSE security scanner artifacts (auto-added by cse init)
+.security-scan/

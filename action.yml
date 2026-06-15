@@ -1,0 +1,24 @@
+name: 'AWS DevOps Agent Quality Assurance'
+description: 'Trigger QA Agent test executions on deployment events'
+inputs:
+  webhook-url:
+    description: 'The webhook URL from your DevOps AgentSpace'
+    required: true
+  webhook-secret:
+    description: 'The webhook signing secret for HMAC-SHA256 authentication'
+    required: true
+  test-profile-id:
+    description: 'The test profile ID to trigger'
+    required: true
+  test-requirement:
+    description: 'What the agent should focus on testing (e.g., "verify login flow after auth refactor")'
+    required: false
+outputs:
+  check-run-id:
+    description: 'The GitHub Check Run ID created for this execution'
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+branding:
+  icon: 'check-circle'
+  color: 'orange'
