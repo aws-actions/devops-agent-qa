@@ -16,7 +16,7 @@ async function run(): Promise<void> {
 
   const octokit = github.getOctokit(token);
   const { owner, repo } = github.context.repo;
-  const sha = github.context.sha;
+  const sha = github.context.payload.pull_request?.head.sha ?? github.context.sha;
 
   try {
     const webhookUrl = core.getInput('webhook-url', { required: true });
