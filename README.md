@@ -59,7 +59,6 @@ on:
     branches: [main]
 
 permissions:
-  checks: write
   contents: read
   pull-requests: read
 
@@ -100,7 +99,6 @@ The workflow must declare these permissions:
 
 | Permission | Reason |
 |------------|--------|
-| `checks: write` | Create and update GitHub Check Runs on the commit |
 | `contents: read` | Required for `actions/checkout` in private repos |
 | `pull-requests: read` | Resolve PR number from merge commit SHA |
 
