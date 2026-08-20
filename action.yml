@@ -8,8 +8,17 @@ inputs:
     description: 'The webhook signing secret for HMAC-SHA256 authentication'
     required: true
   test-profile-id:
-    description: 'The test profile ID to trigger'
-    required: true
+    description: 'The test profile ID to trigger (provide this OR target-url + agent-type)'
+    required: false
+  target-url:
+    description: 'Target application URL for profileless execution (requires agent-type)'
+    required: false
+  agent-type:
+    description: 'Agent type for profileless execution: "ui" or "api" (requires target-url)'
+    required: false
+  api-spec-file:
+    description: 'Path to OpenAPI specification file for API agent testing (optional; if omitted, spec is generated from code context)'
+    required: false
   test-requirement:
     description: 'What the agent should focus on testing (e.g., "verify login flow after auth refactor")'
     required: false

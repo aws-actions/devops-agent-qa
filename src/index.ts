@@ -5,7 +5,17 @@ import * as core from '@actions/core';
 import * as github from '@actions/github';
 import * as crypto from 'crypto';
 import * as https from 'https';
+import * as fs from 'fs';
 import { URL } from 'url';
+
+const AGENT_TYPE_UI = 'ui';
+const AGENT_TYPE_API = 'api';
+const VALID_AGENT_TYPES = [AGENT_TYPE_UI, AGENT_TYPE_API];
+
+const AGENT_TYPE_TO_PROFILE_VALUE: Record<string, string> = {
+  [AGENT_TYPE_UI]: 'qaUiTesting',
+  [AGENT_TYPE_API]: 'qaApiTesting',
+};
 
 async function run(): Promise<void> {
   const token = process.env.GITHUB_TOKEN;
@@ -22,9 +32,49 @@ async function run(): Promise<void> {
     const webhookUrl = core.getInput('webhook-url', { required: true });
     const webhookSecret = core.getInput('webhook-secret', { required: true });
     core.setSecret(webhookSecret);
-    const eventType = 'deployment_completed';
-    const testProfileId = core.getInput('test-profile-id', { required: true });
+
+    const testProfileId = core.getInput('test-profile-id') || null;
+    const targetUrl = core.getInput('target-url') || null;
+    const agentType = core.getInput('agent-type') || null;
+    const apiSpecFile = core.getInput('api-spec-file') || null;
     const testRequirement = core.getInput('test-requirement') || null;
+
+    // Validate: must provide either test-profile-id OR (target-url + agent-type)
+    const hasProfile = !!testProfileId;
+    const hasInline = !!targetUrl || !!agentType;
+    let apiSpec: string | null = null;
+
+    if (hasProfile && hasInline) {
+      core.setFailed('Provide either "test-profile-id" OR "target-url" + "agent-type", not both.');
+      return;
+    }
+
+    if (!hasProfile && !hasInline) {
+      core.setFailed('Must provide either "test-profile-id" OR "target-url" + "agent-type".');
+      return;
+    }
+
+    if (hasInline) {
+      if (!targetUrl) {
+        core.setFailed('"target-url" is required when using profileless execution.');
+        return;
+      }
+      if (!agentType) {
+        core.setFailed('"agent-type" is required when using profileless execution.');
+        return;
+      }
+      if (!VALID_AGENT_TYPES.includes(agentType)) {
+        core.setFailed(`"agent-type" must be one of: ${VALID_AGENT_TYPES.join(', ')}. Got: "${agentType}".`);
+        return;
+      }
+      if (apiSpecFile) {
+        if (!fs.existsSync(apiSpecFile)) {
+          core.setFailed(`"api-spec-file" not found: ${apiSpecFile}`);
+          return;
+        }
+        apiSpec = fs.readFileSync(apiSpecFile, 'utf-8');
+      }
+    }
 
     // Resolve PR number from merge commit
     let prNumber: number | undefined;
@@ -46,14 +96,36 @@ async function run(): Promise<void> {
 
     // Build and sign webhook payload
     const timestamp = new Date().toISOString().replace(/\.\d+Z$/, '.000Z');
-    const payload = JSON.stringify({
-      eventType,
-      testProfileId,
-      testRequirement,
-      repository: `${owner}/${repo}`,
-      headSha: sha,
-      prNumber: prNumber ?? null,
-    });
+    let payload: string;
+
+    if (hasProfile) {
+      payload = JSON.stringify({
+        eventType: 'deployment_completed',
+        testProfileId,
+        testRequirement,
+        repository: `${owner}/${repo}`,
+        headSha: sha,
+        prNumber: prNumber ?? null,
+      });
+    } else {
+      // Profileless: send testProfileValues inline
+      const testProfileValues: Record<string, string> = {
+        testAgentType: AGENT_TYPE_TO_PROFILE_VALUE[agentType!],
+        targetUrl: targetUrl!,
+      };
+      if (apiSpec) {
+        testProfileValues.apiSpec = apiSpec;
+      }
+
+      payload = JSON.stringify({
+        eventType: 'deployment_completed',
+        testProfileValues,
+        testRequirement,
+        repository: `${owner}/${repo}`,
+        headSha: sha,
+        prNumber: prNumber ?? null,
+      });
+    }
 
     const signature = crypto
       .createHmac('sha256', webhookSecret)
