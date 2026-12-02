@@ -1,5 +1,5 @@
 name: 'AWS DevOps Agent Quality Assurance'
-description: 'Trigger QA Agent test executions on deployment events'
+description: 'Deprecated: AWS DevOps Agent Release Testing was deprecated on 2026-12-02. This action no longer triggers test executions.'
 inputs:
   webhook-url:
     description: 'The webhook URL from your DevOps AgentSpace'
